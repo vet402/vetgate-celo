@@ -40,6 +40,8 @@ VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088
 | usdc_approve_pay_guard | `0x6357ba7b1f470cc34cfaa4d772918cc1f7566ad898efd0ea6af8285d2f0ca2f1` | operator USDC approve PayGuard cap 50000 units (daily) | 2026-11-28T01:01:58.416Z |
 | daily_buy | `0x913832ac9ef7e564be9f648b895db36162fcf5b9286e357ed9a71271289ec963` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-11-28 units=5000 bodyKeccak256=0xd17630bef8a77caaa742928490eadb5b5fe8499960bf775f0096e96c3d4de700 evidence=evidence/daily-buy/2026-11-28.json | 2026-11-28T01:02:07.498Z |
 | daily_small_use | `0x10b9c22c779bdcb617242f2d0aa7a9ff3d159a4a2c5db6bbaa774983ffa01751` | daily operator ALLOW payWithPermit vet402 utc=2026-11-28 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-11-28T01:02:27.723Z |
+| daily_small_use | `0x384b7f65348e4319d30cbac681569f43b243f68e4965e7a36351b99db48e62e8` | daily operator ALLOW payWithPermit vet402 utc=2026-11-29 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-11-29T01:02:01.729Z |
+| daily_buy | `0x31e944fd11701128f3c5797c72ad9bf4f86d9975aaf2b78549931c5c709de6fc` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-11-29 units=5000 bodyKeccak256=0x92b31f05812357c9767c9646b4d76f310090385c0b1f464a51554a1971f0fc42 evidence=evidence/daily-buy/2026-11-29.json | 2026-11-29T01:02:12.007Z |
 
 Each successful `scripts/mainnet-run.ts` run appends a row to this table.
 

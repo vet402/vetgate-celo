@@ -210,28 +210,6 @@ describe("VetGate server", () => {
     expect(res.body.stats.independent.paid).toBe(1);
   });
 
-  it("returns 402 for a free permit when no shared store is configured", async () => {
-    const app = createApp({
-      payTo: oracleAddr,
-      payGuardAddress: payGuard,
-      oraclePrivateKey: ORACLE_PK,
-      selfAuth: mockSelfAgent("0x5555555555555555555555555555555555555555", "77"),
-      vet402Fetch: vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ recommendation: "ALLOW" }),
-      }) as unknown as typeof fetch,
-      readPayGuardNonceUsed: async () => false,
-      enableX402: false,
-    });
-    const res = await request(app).get("/v1/permit").query({
-      payTo: "0x2222222222222222222222222222222222222222",
-      buyer: "0x3333333333333333333333333333333333333333",
-      sellerUrl: "https://example.com/seller",
-    });
-    expect(res.status).toBe(402);
-    expect(res.body.permit).toBeUndefined();
-  });
-
   it("keeps call counters in the shared store across a new reader", async () => {
     const store = new MemorySharedStore();
     const wallets = new Set<string>();

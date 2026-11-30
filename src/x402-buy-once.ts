@@ -669,12 +669,14 @@ export async function runDailyBuy(params: {
   oracleSigner?: Address;
   /** PayGuard whose EIP-712 domain the permit must match. */
   payGuardAddress?: Address;
+  /** Test override for the UTC-day row in MAINNET_RUN.md. */
+  alreadyBought?: (day: string) => boolean;
 }): Promise<DailyBuyResult> {
   const fetchImpl = params.fetchImpl ?? fetch;
   const day = utcDayStamp(params.now);
   const recordRun = params.recordRun ?? true;
   const evidenceDir = params.evidenceDir ?? DAILY_BUY_EVIDENCE_DIR;
-  if (isDailyBuyDoneUtc(day)) {
+  if ((params.alreadyBought ?? isDailyBuyDoneUtc)(day)) {
     return { mode: "skip", reason: "already recorded", day };
   }
   const seller = await resolveMainnetSellerPayTo(fetchImpl);

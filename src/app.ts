@@ -29,8 +29,7 @@ import { evaluateHumanProof } from "./human-proof.js";
 import { createDefaultSelfAuth } from "./self-auth.js";
 import {
   claimFreeSlot,
-  FailClosedStore,
-  sharedStoreFromEnv,
+  openSharedStore,
   type SharedStore,
 } from "./shared-store.js";
 import { mintVetGatePermit } from "./permit.js";
@@ -58,7 +57,7 @@ export type CreateAppConfig = {
   dailyQuota?: DailyHumanQuota;
   /**
    * Shared SET NX store for the free slot and, when stats is not injected, the counters.
-   * When omitted and the KV env is unset, the free slot fails closed (402).
+   * Unset KV env: in-memory for this instance. Set env and a store error: HTTP 402.
    */
   sharedStore?: SharedStore;
   stats?: StatsStore;
@@ -152,9 +151,9 @@ export function createApp(cfg: CreateAppConfig): Express {
   const celo = resolveCeloRuntime();
   const teamWallets = parseTeamWallets(cfg.teamWalletsCsv);
   const dailyQuota = cfg.dailyQuota ?? new DailyHumanQuota();
-  const envStore = cfg.sharedStore ?? sharedStoreFromEnv();
-  const quotaStore = envStore ?? new FailClosedStore();
-  const stats = cfg.stats ?? new StatsStore(teamWallets, envStore ?? undefined);
+  // Unset env: in-memory for this instance. Configured store errors: fail closed.
+  const quotaStore = openSharedStore(cfg.sharedStore);
+  const stats = cfg.stats ?? new StatsStore(teamWallets, quotaStore);
   const onchainStats =
     cfg.onchainStats ??
     new OnchainStats({

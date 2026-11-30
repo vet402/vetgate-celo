@@ -1,7 +1,8 @@
 /**
  * Shared free-quota and stats store.
  * Production uses the Upstash / Vercel KV REST API (SET NX, INCR, GET).
- * Missing configuration is not a store: callers fail closed for the free quota.
+ * When that env is unset, callers keep an in-memory store for this instance.
+ * When the env is set and a command fails, the free quota fails closed.
  */
 
 export interface SharedStore {
@@ -114,11 +115,49 @@ export class UpstashRestStore implements SharedStore {
  * Env (either pair, Upstash names first):
  * UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
  * KV_REST_API_URL + KV_REST_API_TOKEN
- * Returns null when unset. Callers must not treat null as an empty quota.
+ * Returns null when either value of the pair is missing.
  */
-export function sharedStoreFromEnv(env: NodeJS.ProcessEnv = process.env): SharedStore | null {
+export function sharedStoreFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+): SharedStore | null {
   const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
   if (!url || !token) return null;
-  return new UpstashRestStore(url, token);
+  return new UpstashRestStore(url, token, fetchImpl);
+}
+
+export function sharedStoreEnvConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return sharedStoreFromEnv(env) !== null;
+}
+
+let warnedSharedStoreUnset = false;
+
+/** One line, once per process, when this instance will not use a shared store. */
+export function warnSharedStoreUnset(): void {
+  if (warnedSharedStoreUnset) return;
+  warnedSharedStoreUnset = true;
+  console.warn(
+    "VetGate: shared store env is unset; free quota and /v1/stats are in-memory for this instance.",
+  );
+}
+
+export function resetSharedStoreUnsetWarningForTests(): void {
+  warnedSharedStoreUnset = false;
+}
+
+/**
+ * Injected store, else Upstash when configured, else in-memory.
+ * A configured store that throws still fails closed at claim time.
+ */
+export function openSharedStore(
+  injected?: SharedStore,
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+): SharedStore {
+  if (injected) return injected;
+  const fromEnv = sharedStoreFromEnv(env, fetchImpl);
+  if (fromEnv) return fromEnv;
+  warnSharedStoreUnset();
+  return new MemorySharedStore();
 }

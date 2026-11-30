@@ -6,6 +6,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { RequestHandler } from "express";
 import { createApp } from "../src/app.js";
 import { DailyHumanQuota } from "../src/daily-quota.js";
+import { MemorySharedStore } from "../src/shared-store.js";
 import {
   MISSING_AGENT_KEYS_MESSAGE,
   agentKeyFilesPresent,
@@ -93,6 +94,7 @@ describe("two-agent-demo flow (testnet app, mocked Self agents)", () => {
       payGuardAddress: payGuard,
       oraclePrivateKey: ORACLE_PK,
       dailyQuota: sharedQuota,
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchAllow() as unknown as typeof fetch,
       readPayGuardNonceUsed: readMock,
       enableX402: false,

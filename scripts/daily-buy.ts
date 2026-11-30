@@ -19,6 +19,10 @@ async function main(): Promise<void> {
     console.log(`daily_buy: stopped — ${result.reason} utc=${result.day} intent=${result.intentKey}`);
     return;
   }
+  if (result.mode === "refused") {
+    console.log(`daily_buy: refused — ${result.reason} signed=false tx=none utc=${result.day}`);
+    return;
+  }
   console.log(
     JSON.stringify(
       { ...result, units: result.units.toString() },

@@ -7,7 +7,7 @@ interface IERC20 {
 
 /**
  * @title VetGatePayGuard
- * @notice Altana session allowlist target on Celo Sepolia (11142220). Pays a seller in a
+ * @notice Altana session allowlist target on Celo mainnet (42220). Pays a seller in a
  *         stablecoin only with a valid EIP-712 VetGatePermit (verdict ALLOW) from the oracle.
  *         Emits Attribution(bytes) as ERC-8021 fallback when the relay strips calldata suffixes.
  */

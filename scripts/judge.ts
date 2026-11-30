@@ -23,6 +23,21 @@ const rpc = process.env.CELO_RPC_URL ?? CELO_MAINNET_RPC;
 
 type Step = { name: string; pass: boolean; detail: string };
 
+function revertDataFrom(err: unknown): string | undefined {
+  const rec = err as {
+    data?: unknown;
+    cause?: { data?: unknown };
+    walk?: (fn: (item: unknown) => boolean) => { data?: unknown } | null;
+  };
+  if (typeof rec?.data === "string") return rec.data;
+  if (typeof rec?.cause?.data === "string") return rec.cause.data;
+  if (typeof rec?.walk === "function") {
+    const found = rec.walk((item) => typeof (item as { data?: unknown }).data === "string");
+    if (typeof found?.data === "string") return found.data;
+  }
+  return undefined;
+}
+
 async function getJson(url: string): Promise<{ status: number; body: unknown }> {
   const res = await fetch(url);
   const text = await res.text();
@@ -115,14 +130,7 @@ async function main(): Promise<void> {
       try {
         await client.call({ to: MAINNET_PAY_GUARD_ADDRESS, data });
       } catch (err) {
-        const walk = err as { data?: string; walk?: () => { data?: string }[] | undefined };
-        revertData = walk.data;
-        const nested = walk.walk?.();
-        if (!revertData && nested) {
-          for (const item of nested) {
-            if (item?.data) revertData = item.data;
-          }
-        }
+        revertData = revertDataFrom(err);
       }
       steps.push({
         name: "NonceAlreadyUsed",

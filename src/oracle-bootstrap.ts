@@ -2,19 +2,30 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Express } from "express";
 import { createApp } from "./app.js";
-import { resolveCeloRuntime } from "./chain.js";
+import { resolveCeloRuntime, type VetgateCeloNetwork } from "./chain.js";
 
-export function loadOracleKey(): `0x${string}` | undefined {
+/** PayGuard permit signer. The operator EOA stays in mainnet-admin.key. */
+export function permitSignerFileName(network: VetgateCeloNetwork): string {
+  return network === "mainnet" ? "oracle-signer.key" : "testnet.key";
+}
+
+export function loadOracleKey(root: string = process.cwd()): `0x${string}` | undefined {
   if (process.env.VETGATE_ORACLE_SIGNER_PK) {
     return process.env.VETGATE_ORACLE_SIGNER_PK as `0x${string}`;
   }
   const runtime = resolveCeloRuntime();
-  const secretName = runtime.network === "mainnet" ? "mainnet-admin.key" : "testnet.key";
-  const file = join(process.cwd(), ".secrets", secretName);
+  const file = join(root, ".secrets", permitSignerFileName(runtime.network));
   if (existsSync(file)) {
     return readFileSync(file, "utf8").trim() as `0x${string}`;
   }
   return undefined;
+}
+
+/** Operator EOA (transactions, Self agent 194). Not the PayGuard permit signer. */
+export function loadOperatorKey(root: string = process.cwd()): `0x${string}` | undefined {
+  const file = join(root, ".secrets", "mainnet-admin.key");
+  if (!existsSync(file)) return undefined;
+  return readFileSync(file, "utf8").trim() as `0x${string}`;
 }
 
 export function buildOracleApp(): Express {
@@ -22,7 +33,7 @@ export function buildOracleApp(): Express {
   const oraclePk = loadOracleKey();
   if (!oraclePk) {
     throw new Error(
-      `Missing oracle key: set VETGATE_ORACLE_SIGNER_PK or create .secrets/${celo.network === "mainnet" ? "mainnet-admin.key" : "testnet.key"}`,
+      `Missing oracle key: set VETGATE_ORACLE_SIGNER_PK or create .secrets/${permitSignerFileName(celo.network)}`,
     );
   }
 

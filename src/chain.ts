@@ -23,7 +23,7 @@ export const DEFAULT_FACILITATOR_URL = CELO_SEPOLIA_FACILITATOR_URL;
 /** Loops enrollment ERC-8021 code (mainnet submissions). */
 export const PLACEHOLDER_ATTRIBUTION_TAG = "celo_56284feb7672" as const;
 
-/** Oracle signer, Self agent 194, ERC-8004 #9907 (`/.secrets/mainnet-admin.key`). */
+/** Operator EOA, Self agent 194, ERC-8004 #9907 (`.secrets/mainnet-admin.key`). PayGuard permits use `.secrets/oracle-signer.key`. */
 export const MAINNET_ADMIN_ADDRESS = "0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435" as const;
 
 /** Fresh EOA for Altana createWallet EIP-7702 auth at nonce 0 (`.secrets/altana-admin.key`). */

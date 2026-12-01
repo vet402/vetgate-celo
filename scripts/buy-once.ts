@@ -6,7 +6,7 @@
 import { privateKeyToAccount } from "viem/accounts";
 
 import { MAINNET_ADMIN_ADDRESS } from "../src/chain.js";
-import { loadOracleKey } from "../src/oracle-bootstrap.js";
+import { loadOperatorKey } from "../src/oracle-bootstrap.js";
 import { runBuyOnceDry, runBuyOnceLive, syncBuyOnceNetworkEnv } from "../src/x402-buy-once.js";
 
 function parseDry(): boolean {
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     process.argv.includes("--with-signed-payload") || !dry;
 
   if (dry) {
-    const pk = loadOracleKey();
+    const pk = loadOperatorKey();
     const payerOverride = process.env.VETGATE_BUY_ONCE_PAYER as `0x${string}` | undefined;
     const payer =
       payerOverride ??
@@ -48,9 +48,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  const pk = loadOracleKey();
+  const pk = loadOperatorKey();
   if (!pk) {
-    throw new Error("missing operator key (VETGATE_ORACLE_SIGNER_PK or .secrets/mainnet-admin.key)");
+    throw new Error("missing operator key (.secrets/mainnet-admin.key)");
   }
 
   const live = await runBuyOnceLive({ payerPrivateKey: pk });

@@ -98,8 +98,10 @@ export type MainnetRunOptions = {
   daily: boolean;
   allowTestnet: boolean;
   payGuard: `0x${string}`;
-  /** Oracle / Self / ERC-8004 admin (0x970b…). */
+  /** Operator EOA (0x970b…). Sends transactions and is the Self agent. Not the PayGuard permit signer. */
   oraclePk: `0x${string}`;
+  /** PayGuard EIP-712 signer. Separate from the operator EOA. */
+  permitSignerPk: `0x${string}`;
   /** Altana buyer-wallet admin — never-used EOA (0xCDb0…). */
   altanaPk: `0x${string}`;
   vetgateUrl: string;
@@ -112,6 +114,17 @@ const DEFAULT_FUND_UNITS = 200_000n;
 /** Fixed gas for on-chain BLOCK demo from Altana admin EOA (verdict revert must land on chain). */
 export const BLOCK_DIRECT_GAS = 200_000n;
 const DEFAULT_BLOCK_GAS = BLOCK_DIRECT_GAS;
+
+/** Buyer stays the operator. The EIP-712 signer is the separate permit key. */
+export function permitSignerForMint(
+  operatorPk: `0x${string}`,
+  permitSignerPk: `0x${string}`,
+): { buyer: `0x${string}`; oracleAccount: ReturnType<typeof privateKeyToAccount> } {
+  return {
+    buyer: privateKeyToAccount(operatorPk).address,
+    oracleAccount: privateKeyToAccount(permitSignerPk),
+  };
+}
 
 export function assertMainnetChain(allowTestnet: boolean): void {
   const runtime = resolveCeloRuntime();
@@ -562,12 +575,13 @@ export async function runMainnetStep(
     upsertRunMetadata("demo_seller_payto", seller.payTo);
     upsertRunMetadata("demo_seller_source", seller.source);
 
+    const mintedBy = permitSignerForMint(opts.oraclePk, opts.permitSignerPk);
     const minted = await mintVetGatePermit({
-      buyer: oracleAccount.address,
+      buyer: mintedBy.buyer,
       payTo: seller.payTo,
       maxAmount: MAINNET_DEMO_PAYMENT_UNITS,
       payGuardAddress: opts.payGuard,
-      oracleAccount,
+      oracleAccount: mintedBy.oracleAccount,
       token: CELO_MAINNET_USDC,
     });
     const permit: OraclePermitFields = {
@@ -659,7 +673,7 @@ export async function runMainnetStep(
         selfAgentPk: opts.selfAgentPk,
         vetgateUrl: opts.vetgateUrl,
         payGuard: opts.payGuard,
-        oraclePk: opts.oraclePk,
+        oraclePk: opts.permitSignerPk,
         seller,
         walletAddress,
         runtime,
@@ -718,7 +732,7 @@ export async function runMainnetStep(
       selfAgentPk: opts.selfAgentPk,
       vetgateUrl: opts.vetgateUrl,
       payGuard: opts.payGuard,
-      oraclePk: opts.oraclePk,
+      oraclePk: opts.permitSignerPk,
       seller,
       walletAddress,
       runtime,

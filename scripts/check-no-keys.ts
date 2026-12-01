@@ -40,6 +40,7 @@ for (const rel of TRACKED) {
   if (SECRET_PATH_PATTERN.test(text) && !rel.includes(".example") && !rel.endsWith("check-no-keys.ts")) {
     if (text.match(/readFileSync\([^)]*\.secrets/)) continue;
     if (text.includes(".secrets/mainnet-admin.key")) continue;
+    if (text.includes(".secrets/oracle-signer.key")) continue;
     if (text.includes(".secrets/altana-admin.key")) continue;
     if (text.includes(".secrets/session.key")) continue;
     if (text.includes(".secrets/testnet.key")) continue;

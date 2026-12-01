@@ -448,7 +448,7 @@ export async function runBuyOnceDry(params: {
   }
   if (!params.payerPrivateKey) {
     throw new Error(
-      "missing operator key for signed payload (VETGATE_ORACLE_SIGNER_PK or .secrets/mainnet-admin.key)",
+      "missing operator key for signed payload (.secrets/mainnet-admin.key)",
     );
   }
   const paymentPayloadV2 = await buildBuyOnceV2PaymentPayload({
@@ -696,7 +696,7 @@ export async function runDailyBuy(params: {
     return { mode: "dry", day, sellerUrl: quote.sellerUrl, units };
   }
   if (!params.payerPrivateKey) {
-    throw new Error("missing operator key (VETGATE_ORACLE_SIGNER_PK or .secrets/mainnet-admin.key)");
+    throw new Error("missing operator key (.secrets/mainnet-admin.key)");
   }
   const payer = privateKeyToAccount(params.payerPrivateKey).address;
   const intentKey = computeIntentKey({ day, payer });

@@ -5,8 +5,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { privateKeyToAccount } from "viem/accounts";
 
 import { resolveAttributionCode } from "../src/chain.js";
+import { loadOracleKey } from "../src/oracle-bootstrap.js";
 import { defineMainnetRunSteps, type MainnetRunStepId } from "../src/mainnet-runbook.js";
 import {
   assertMainnetChain,
@@ -44,11 +46,18 @@ function readSecretKey(relPath: string): `0x${string}` {
   return readFileSync(path, "utf8").trim() as `0x${string}`;
 }
 
-function loadOracleKey(): `0x${string}` {
-  if (process.env.VETGATE_ORACLE_SIGNER_PK) {
-    return process.env.VETGATE_ORACLE_SIGNER_PK as `0x${string}`;
-  }
+function loadOperatorKey(): `0x${string}` {
   return readSecretKey(".secrets/mainnet-admin.key");
+}
+
+function loadPermitSignerKey(): `0x${string}` {
+  const key = loadOracleKey();
+  if (!key) {
+    throw new Error(
+      "missing permit signer key (VETGATE_ORACLE_SIGNER_PK or .secrets/oracle-signer.key)",
+    );
+  }
+  return key;
 }
 
 function loadAltanaKey(): `0x${string}` {
@@ -93,10 +102,17 @@ async function main(): Promise<void> {
       (args.dry ? " [DRY]" : ""),
   );
 
-  const oraclePk = loadOracleKey();
+  const operatorPk = loadOperatorKey();
+  const permitSignerPk = loadPermitSignerKey();
+  if (
+    privateKeyToAccount(permitSignerPk).address.toLowerCase() ===
+    privateKeyToAccount(operatorPk).address.toLowerCase()
+  ) {
+    throw new Error("refusing: permit signer must not be the operator EOA");
+  }
   const altanaPk = loadAltanaKey();
   const vetgateUrl = process.env.VETGATE_URL ?? "http://localhost:3001";
-  const selfAgentPk = loadSelfAgentKey(oraclePk);
+  const selfAgentPk = loadSelfAgentKey(operatorPk);
 
   syncNetworkEnvFromAlias();
   process.env.VETGATE_ALTANA_MOCK = "0";
@@ -106,7 +122,8 @@ async function main(): Promise<void> {
     daily: args.daily,
     allowTestnet: args.allowTestnet,
     payGuard,
-    oraclePk,
+    oraclePk: operatorPk,
+    permitSignerPk,
     altanaPk,
     vetgateUrl,
     selfAgentPk,

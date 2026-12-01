@@ -59,7 +59,7 @@ VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088
 
 ### Self-signed permit demo (read-only HTTP)
 
-Requires `VETGATE_ORACLE_SIGNER_PK` or a local `.secrets/mainnet-admin.key` (oracle / Self agent 194).
+Requires `VETGATE_SELF_AGENT_PK` or a local `.secrets/mainnet-admin.key` (Self agent 194, the operator EOA).
 
 ```bash
 VETGATE_CELO_NETWORK=mainnet npx tsx scripts/self-permit-demo.ts
@@ -114,7 +114,7 @@ Expected stdout (one line per step, for demo video): `(1)` HTTP `401` without si
 
 ### One-shot x402 buyer (default dry)
 
-Default dry needs no key: it prints HTTP `402` `accepts[]`, the selected Celo mainnet exact offer, and an unsigned EIP-3009 template (`eip3009SignPreview`; payer defaults to the operator address unless `VETGATE_BUY_ONCE_PAYER` is set). Add `--with-signed-payload` (or run live) to emit `paymentPayloadV2`; those paths need `VETGATE_ORACLE_SIGNER_PK` or `.secrets/mainnet-admin.key`.
+Default dry needs no key: it prints HTTP `402` `accepts[]`, the selected Celo mainnet exact offer, and an unsigned EIP-3009 template (`eip3009SignPreview`; payer defaults to the operator address unless `VETGATE_BUY_ONCE_PAYER` is set). Add `--with-signed-payload` (or run live) to emit `paymentPayloadV2`; those paths need `.secrets/mainnet-admin.key` (the operator EOA, not the permit signer).
 
 ```bash
 VETGATE_CELO_NETWORK=mainnet npx tsx scripts/buy-once.ts
@@ -130,11 +130,12 @@ The Altana session demo is mainnet steps **3**, **4**, and **6** (grant, ALLOW `
 
 | Actor | Wallet | Role on chain |
 |---|---|---|
-| Operator / oracle | `0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435` | PayGuard oracle signer, Self agent 194, ERC-8004 token 9907, VetGate oracle HTTP |
+| Operator | `0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435` | Self agent 194, ERC-8004 token 9907, sends transactions |
+| PayGuard oracle | `0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632` | Signs VetGatePermit. `VETGATE_ORACLE_SIGNER_PK` on Vercel, `.secrets/oracle-signer.key` locally |
 | Buyer admin (operated by me, separate key) | `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941` | Altana EIP-7702 buyer, grantSession, execute, revokeSession, step 5 direct BLOCK tx |
 | Payment recipient: the payTo address that gateway.usebuy.ai advertises in its x402 terms | `0x20faaca5f980e29639a0fcc6dca6988e18ed333b` | Receives the guarded 0.01 USDC transfer after vet402's public check returns ALLOW for this seller. The x402 purchase settled by Celo's facilitator is `buy_purchase` in [MAINNET_RUN.md](MAINNET_RUN.md) |
 
-The operator wallet mints permits and deploys PayGuard. The buyer admin wallet is a separate EOA that holds the session key material under `.secrets/session.key`. Neither wallet is the vet402 seller payTo.
+The operator wallet deploys PayGuard and sends the guarded payments. Permits are signed by the separate oracle signer. The buyer admin wallet is a separate EOA that holds the session key material under `.secrets/session.key`. Neither wallet is the vet402 seller payTo.
 
 ## Track requirement checklist
 
@@ -163,7 +164,7 @@ The Express app is bundled to `api/index.mjs` at build time from [src/vercel-api
 |---|---|
 | `VETGATE_CELO_NETWORK` | `mainnet` (scripts fall back to `VETGATE_NETWORK` when unset) |
 | `VETGATE_PAY_GUARD_ADDRESS` | `0xde00a2f23792e3cadbf0088a1b93276748a5666c` |
-| `VETGATE_ORACLE_SIGNER_PK` | Oracle private key (never commit) |
+| `VETGATE_ORACLE_SIGNER_PK` | PayGuard permit signer. Not the operator key (never commit) |
 | `UPSTASH_REDIS_REST_URL` | Shared store URL. `KV_REST_API_URL` is the Vercel KV name for the same value |
 | `UPSTASH_REDIS_REST_TOKEN` | Shared store token. `KV_REST_API_TOKEN` is the Vercel KV name for the same value |
 | `VETGATE_PAYTO_ADDRESS` | x402 payTo for paid tier |
@@ -173,13 +174,14 @@ The Express app is bundled to `api/index.mjs` at build time from [src/vercel-api
 
 **Daily quota on Vercel:** before a free permit is returned, VetGate claims `nullifier + UTC day` in the shared store with SET NX ([shared-store.ts](src/shared-store.ts)). A second instance, including one that just cold-started, gets HTTP 402 when the store is configured. If `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or the `KV_REST_API_*` pair) is unset, the free slot and `/v1/stats` stay in memory for that instance and startup logs one warning. If the env is set and the store errors, the free path is 402. PayGuard `usedNonces` is the settlement lock: the same nonce can settle once. [DailyHumanQuota](src/daily-quota.ts) is only a same-process cache.
 
-Local dev: `npm start` (reads `.secrets/` when `VETGATE_ORACLE_SIGNER_PK` is unset).
+Local dev: `npm start` (reads `.secrets/oracle-signer.key` on mainnet, or `.secrets/testnet.key` on testnet, when `VETGATE_ORACLE_SIGNER_PK` is unset).
 
 ## Keys (local only, never committed)
 
 | File | Address | Use |
 |---|---|---|
-| `.secrets/mainnet-admin.key` | 0x970b…0435 | Oracle signer, Self agent, ERC-8004 #9907 |
+| `.secrets/mainnet-admin.key` | 0x970b…0435 | Operator EOA, Self agent 194, ERC-8004 #9907. Sends transactions. |
+| `.secrets/oracle-signer.key` | 0x4e9E…E632 | PayGuard permit signer only. Does not send transactions. |
 | `.secrets/altana-admin.key` | 0xCDb0…9941 | Altana admin for steps 3 to 6 |
 | `.secrets/session.key` | generated | Session key after grant |
 

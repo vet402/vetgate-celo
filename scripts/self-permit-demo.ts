@@ -4,7 +4,7 @@
  */
 import { SelfAgent } from "@selfxyz/agent-sdk";
 
-import { loadOracleKey } from "../src/oracle-bootstrap.js";
+import { loadOperatorKey } from "../src/oracle-bootstrap.js";
 import { resolveCeloRuntime } from "../src/chain.js";
 
 const DEFAULT_VETGATE_URL = "https://vetgate-celo-orcin.vercel.app";
@@ -17,9 +17,9 @@ async function main(): Promise<void> {
   process.env.VETGATE_CELO_NETWORK =
     process.env.VETGATE_CELO_NETWORK ?? process.env.VETGATE_NETWORK ?? "mainnet";
 
-  const pk = loadOracleKey();
+  const pk = (process.env.VETGATE_SELF_AGENT_PK as `0x${string}` | undefined) ?? loadOperatorKey();
   if (!pk) {
-    throw new Error("missing oracle key (VETGATE_ORACLE_SIGNER_PK or .secrets/mainnet-admin.key)");
+    throw new Error("missing Self agent key (VETGATE_SELF_AGENT_PK or .secrets/mainnet-admin.key)");
   }
 
   const celo = resolveCeloRuntime();

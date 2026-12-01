@@ -1,6 +1,6 @@
 # Celo mainnet run log (chain 42220)
 
-**Status:** PayGuard deployed at `0xde00a2f23792e3cadbf0088a1b93276748a5666c`. Altana buyer **0xCDb0…9941**. Oracle, Self, and ERC-8004 **0x970b…0435** (agentId **9907** skip).
+**Status:** PayGuard deployed at `0xde00a2f23792e3cadbf0088a1b93276748a5666c`. Altana buyer **0xCDb0…9941**. Oracle signer **0x4e9E…E632**. Self and ERC-8004 **0x970b…0435** (agentId **9907** skip).
 
 ```bash
 # Dry run (relay quote, no broadcast)
@@ -46,6 +46,7 @@ VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088
 | daily_buy | `0x86a43b5a47a598863f0affe999ce910d1be93e4b9beb2b06ce5dd080892140b0` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-11-30 units=5000 bodyKeccak256=0xb505cc030c10f5ffbc78ce3965fe6bc7c1c24c0ea01f7ecefe3af4e9648c90d6 evidence=evidence/daily-buy/2026-11-30.json | 2026-11-30T01:02:18.664Z |
 | daily_small_use | `0x757190d8a9fbacaf88bc53136c529f7433ca65e5756b7a2191547616f2d904e8` | daily operator ALLOW payWithPermit vet402 utc=2026-12-01 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-01T01:02:07.241Z |
 | daily_buy | `0x44074f13e764e119c2ce641759d9fbd5d570fc116e78b61e533a8196dd66be79` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-12-01 units=5000 bodyKeccak256=0x42f5bd675006200d15453680ebf3c3457e2c0a682e2d0a115dd548dd86e9e755 evidence=evidence/daily-buy/2026-12-01.json | 2026-12-01T01:02:18.531Z |
+| set_oracle_signer | [0xa4290a1609111123227998c3f41e37cd2b13bcb718937d98b7b84ecc9bbe7493](https://celoscan.io/tx/0xa4290a1609111123227998c3f41e37cd2b13bcb718937d98b7b84ecc9bbe7493) | setOracleSigner 0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632 (owner stays 0x970b…0435) | 2026-12-01T03:14:18Z |
 
 Each successful `scripts/mainnet-run.ts` run appends a row to this table.
 
@@ -56,7 +57,7 @@ Each successful `scripts/mainnet-run.ts` run appends a row to this table.
 - buyer_wallet: `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941`
 - pay_guard: `0xde00a2f23792e3cadbf0088a1b93276748a5666c`
 - attribution: `celo_56284feb7672`
-- oracle_signer: `0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435`
+- oracle_signer: `0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632`
 - altana_admin: `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941`
 - erc8004_agent: `9907` (step 2 skip)
 - self_agent: `194` (https://agent-api.self.xyz/api/agent/info/42220/194)

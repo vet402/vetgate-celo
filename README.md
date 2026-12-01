@@ -39,13 +39,28 @@ Override the service with `VETGATE_BASE_URL` (default `https://vetgate-celo-orci
 | ERC-8021 attribution | `celo_56284feb7672` |
 | x402 facilitator | https://api.x402.celo.org |
 | vet402 seller check | https://vet402.com/api/v1/check?url= |
-| Demo video | https://youtu.be/uhBd42S8o1I (1:40, Self track then Altana session revoke at 1:13) |
+| Demo video | https://youtu.be/ODViPUwuWuk (2:57, one chapter per Self and Altana requirement, table below). Earlier cut: https://youtu.be/uhBd42S8o1I |
 
 ```bash
 forge test --summary && npm test && npm run check-no-keys
 VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088a1b93276748a5666c \
   npx tsx scripts/mainnet-run.ts --step 5 --dry
 ```
+
+### Video chapters (requirement → time → evidence)
+
+| Requirement | Time | Shown on screen |
+|---|---|---|
+| Self 1 · agentId 194 | [00:03](https://youtu.be/ODViPUwuWuk?t=3) | https://agent-api.self.xyz/api/agent/info/42220/194 |
+| Self 2 · x402 via Celo's facilitator | [00:17](https://youtu.be/ODViPUwuWuk?t=17) | [0x94c15cc3…64c2](https://celoscan.io/tx/0x94c15cc3da1522d26df00e66129ddf2376210c25b2ee4989ae036f13b02264c2), daily buy [0x44074f13…be79](https://celoscan.io/tx/0x44074f13e764e119c2ce641759d9fbd5d570fc116e78b61e533a8196dd66be79), setOracleSigner [0xa4290a16…7493](https://celoscan.io/tx/0xa4290a1609111123227998c3f41e37cd2b13bcb718937d98b7b84ecc9bbe7493) |
+| Self 3 · identity changes behaviour | [00:48](https://youtu.be/ODViPUwuWuk?t=48) | live `GET /` 200, unsigned `/v1/permit` 401, [src/app.ts](src/app.ts) |
+| Self 4 · two agents, one person (Celo Sepolia mock passport) | [01:17](https://youtu.be/ODViPUwuWuk?t=77) | [scripts/two-agent-demo.ts](scripts/two-agent-demo.ts) |
+| Self 5 · ERC-8004 token 9907 | [01:37](https://youtu.be/ODViPUwuWuk?t=97) | https://8004scan.io/agents/celo/9907 |
+| Self 6 · X post | [01:49](https://youtu.be/ODViPUwuWuk?t=109) | https://x.com/vet402_com/status/2127597887609843738 |
+| Altana 1 · wallet on Celo mainnet | [02:01](https://youtu.be/ODViPUwuWuk?t=121) | `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941` |
+| Altana 2 · grantSession | [02:13](https://youtu.be/ODViPUwuWuk?t=133) | [0x3c5589e8…1549](https://celoscan.io/tx/0x3c5589e853ca01191373d325c22479602fe90cefb7ed4addde25a0f5ef991549) |
+| Altana 3 · revokeSession, then the relay refuses the same key | [02:28](https://youtu.be/ODViPUwuWuk?t=148) | [0xfda5d955…aeeb7](https://celoscan.io/tx/0xfda5d955f808b9637961f6945cd9ee1704502bf31746677fc0912f2bd65aeeb7) |
+| Altana 4 · ERC-8004 token 9907 | [02:45](https://youtu.be/ODViPUwuWuk?t=165) | https://8004scan.io/agents/celo/9907 |
 
 ### Live deployment checks
 

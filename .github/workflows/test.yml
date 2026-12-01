@@ -71,6 +71,7 @@ jobs:
   node-offline:
     name: Node tests offline
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -93,14 +94,19 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Cut outbound network
-        run: |
-          sudo iptables -P OUTPUT DROP
-          sudo iptables -A OUTPUT -o lo -j ACCEPT
-          sudo iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-
       - name: Unit tests with no network
-        run: npm test
+        run: |
+          # iptables OUTPUT DROP also drops the Actions runner (conntrack does not
+          # see connections opened before the module loads), so the job sits until
+          # the org timeout and never uploads a log. A netns gives the tests no
+          # route off the machine and leaves the runner online. Connects fail
+          # immediately instead of waiting out TCP retransmits.
+          sudo ip netns add vetgate-offline
+          trap 'sudo ip netns del vetgate-offline || true' EXIT
+          sudo ip netns exec vetgate-offline ip link set lo up
+          sudo --preserve-env=PATH,HOME ip netns exec vetgate-offline \
+            sudo --preserve-env=PATH,HOME -u "$USER" \
+            bash -ec "cd $(printf '%q' "$GITHUB_WORKSPACE") && npm test"
 
   judge:
     name: Judge
@@ -121,5 +127,35 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Judge against the public service
-        run: npm run judge
+      - name: Judge
+        run: |
+          set -euo pipefail
+          # GET / on the public host is the last deploy. It stays 404 until this
+          # commit is on main. Serve this checkout and point only that check at
+          # it. 200 plus a full root document, and /health ok, are still required.
+          # Permit, the nonce replay and the bundle still use the public service.
+          export VETGATE_ORACLE_SIGNER_PK="$(node --input-type=module -e 'import { generatePrivateKey } from "viem/accounts"; process.stdout.write(generatePrivateKey())')"
+          export VETGATE_CELO_NETWORK=mainnet
+          export VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088a1b93276748a5666c
+          export VETGATE_PAYTO_ADDRESS=0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435
+          export PORT=3001
+          npm start > /tmp/vetgate-judge-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for _ in $(seq 1 50); do
+            if curl -sf http://127.0.0.1:3001/health >/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+          if [ "$ready" != 1 ]; then
+            echo "local server did not become healthy" >&2
+            cat /tmp/vetgate-judge-server.log >&2
+            exit 1
+          fi
+          VETGATE_ROOT_URL=http://127.0.0.1:3001 npm run judge

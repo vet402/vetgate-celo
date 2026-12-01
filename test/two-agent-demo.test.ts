@@ -55,8 +55,8 @@ describe("two-agent-demo script", () => {
     expect(agentKeyFilesPresent(paths)).toBe(false);
 
     const run = spawnSync(
-      "npx",
-      ["tsx", "scripts/two-agent-demo.ts"],
+      process.execPath,
+      [join(repoRoot, "node_modules/tsx/dist/cli.mjs"), "scripts/two-agent-demo.ts"],
       {
         cwd: repoRoot,
         env: {

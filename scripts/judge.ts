@@ -4,6 +4,7 @@
  *
  *   npm run judge
  *   VETGATE_BASE_URL=http://127.0.0.1:3001 npm run judge
+ *   VETGATE_ROOT_URL=http://127.0.0.1:3001 npm run judge
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,9 @@ import { GUARDED_PAYMENT_EVENT, MAINNET_PAY_GUARD_ADDRESS } from "../src/onchain
 import { verifyBundleReceipt } from "../src/pay-guard.js";
 
 const base = (process.env.VETGATE_BASE_URL ?? "https://vetgate-celo-orcin.vercel.app").replace(/\/$/, "");
+// Public GET / is whatever is already deployed. CI points this at a server
+// started from the commit under test. The pass rule is the same either way.
+const rootBase = (process.env.VETGATE_ROOT_URL ?? base).replace(/\/$/, "");
 const rpc = process.env.CELO_RPC_URL ?? CELO_MAINNET_RPC;
 
 type Step = { name: string; pass: boolean; detail: string };
@@ -95,15 +99,15 @@ async function usedNonceToday(): Promise<Hex | null> {
 async function main(): Promise<void> {
   const steps: Step[] = [];
 
-  const root = await getJson(`${base}/`);
-  const health = await getJson(`${base}/health`);
+  const root = await getJson(`${rootBase}/`);
+  const health = await getJson(`${rootBase}/health`);
   const rootOk = root.status === 200 && rootDocumentOk(root.body);
   const healthBody = health.body as { ok?: boolean };
   const healthOk = health.status === 200 && healthBody?.ok === true;
   steps.push({
     name: "GET / and /health",
     pass: rootOk && healthOk,
-    detail: `root=${root.status} health=${health.status}`,
+    detail: `root=${root.status} health=${health.status}${rootBase === base ? "" : ` via ${rootBase}`}`,
   });
 
   const permit = await getJson(`${base}/v1/permit`);

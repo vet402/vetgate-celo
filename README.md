@@ -1,6 +1,24 @@
 # VetGate Celo (Self Agent ID + Altana PayGuard)
 
-[![test](https://github.com/kzmttkc/vetgate-celo/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kzmttkc/vetgate-celo/actions/workflows/test.yml)
+## Judge in 5 minutes
+
+No key and no wallet. From a fresh clone:
+
+```bash
+npm ci
+npm run judge
+```
+
+The command checks four things and prints PASS or FAIL. It uses only the public VetGate URL, the public Celo RPC, and vet402's public API.
+
+1. `GET /` and `GET /health`
+2. `GET /v1/permit` with no signature is 401
+3. A free nonce already used today reverts `NonceAlreadyUsed` on `payWithPermit` (`eth_call`)
+4. `npx tsx scripts/verify-bundle.ts` on the latest `evidence/daily-buy/*.bundle.json` is ok
+
+Override the service with `VETGATE_BASE_URL` (default `https://vetgate-celo-orcin.vercel.app`).
+
+[![test](https://github.com/vet402/vetgate-celo/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/vet402/vetgate-celo/actions/workflows/test.yml)
 
 ## Judge quick card (mainnet 42220)
 
@@ -17,7 +35,7 @@
 | Oracle / Self agent 194 / ERC-8004 #9907 | `0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435` |
 | Altana buyer admin | `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941` |
 | Self agent registry | https://agent-api.self.xyz/api/agent/info/42220/194 |
-| ERC-8004 agent | https://8004scan.io/9907 |
+| ERC-8004 agent | https://8004scan.io/agents/celo/9907 |
 | ERC-8021 attribution | `celo_56284feb7672` |
 | x402 facilitator | https://api.x402.celo.org |
 | vet402 seller check | https://vet402.com/api/v1/check?url= |
@@ -78,7 +96,7 @@ Each human (Self nullifier) gets one free permit per UTC day across all of their
 
 ### Same human, two agents
 
-The oracle verifies Self agents with `.sybilLimit(0)` and counts the free tier per human (nullifier), not per agent. Two agents registered by the same person get the same free `nonce`; once one of them uses it on-chain, the other gets HTTP `402`. This is covered in [test/free-quota-chain.test.ts](test/free-quota-chain.test.ts) (`derives the same free nonce for the same nullifier across different agent IDs`, `returns 402 when PayGuard.usedNonces is true (second agent, fresh instance cache)`). On mainnet, agent 194 returned `200` free, then `402` with the same key on the second call.
+The oracle verifies Self agents with `.sybilLimit(0)` and counts the free tier per human (nullifier), not per agent. Two agents registered by the same person get the same free `nonce`. Issuing that permit claims the slot in the shared store, and PayGuard accepts the nonce once on chain. This is covered in [test/free-quota-chain.test.ts](test/free-quota-chain.test.ts).
 
 ### Two agents, one person (Celo Sepolia mock passport)
 
@@ -106,7 +124,7 @@ Live payment requires `--i-understand-mainnet` and records `buy_purchase` in [MA
 
 Mainnet scripts require `--i-understand-mainnet` for live broadcast. See [MAINNET_RUN.md](MAINNET_RUN.md) for the full tx table.
 
-The Altana session demo is mainnet steps **3**, **4**, and **6** (grant, ALLOW `payWithPermit`, `revokeSession`). Step **5** is a direct EOA `0xCDb0…9941` `payWithPermit` BLOCK revert (`VerdictNotAllow`), not an Altana session `execute`. `revokeSession` (step 6) mined at `2026-11-23T11:43:23.431Z`, before the BLOCK tx at `2026-11-23T11:49:23.012Z`. The daily loop (`scripts/daily.ts`, step 7) sends a guarded 0.01 USDC payment from the operator wallet after a public vet402 ALLOW check and a locally minted oracle permit (no Altana session or VetGate HTTP). Daily on-chain traffic is intentional operator use, not buyer-session automation.
+The Altana session demo is mainnet steps **3**, **4**, and **6** (grant, ALLOW `payWithPermit`, `revokeSession`). Step **5** is a direct EOA `0xCDb0…9941` `payWithPermit` BLOCK revert (`VerdictNotAllow`), not an Altana session `execute`. `revokeSession` (step 6) mined at `2026-11-23T11:43:23.431Z`, before the BLOCK tx at `2026-11-23T11:49:23.012Z`. The daily loop (`scripts/daily.ts`) runs the x402 purchase first. That purchase takes `/v1/permit` and checks it locally before it signs. The guarded 0.01 USDC payment (step 7, `daily_small_use`) runs after that. It is a separate operator payment, not the purchase, and it does not add a second paid permit. Daily on-chain traffic is intentional operator use, not buyer-session automation.
 
 ## Accounting (operator vs independent)
 
@@ -124,7 +142,7 @@ The operator wallet mints permits and deploys PayGuard. The buyer admin wallet i
 |---|---|
 | PayGuard enforces ALLOW permits | [VetGatePayGuard.sol](contracts/VetGatePayGuard.sol#L97-L100) |
 | Self sybilLimit(0) on `/v1/permit` | [app.ts](src/app.ts#L122-L130) |
-| Daily human quota | Deterministic free nonce + PayGuard `usedNonces` RPC ([daily-quota.ts](src/daily-quota.ts), [chain.ts](src/chain.ts), [app.ts](src/app.ts#L243-L300)); in-memory cache only within one instance |
+| Daily human quota | Deterministic free nonce, a shared-store claim, and PayGuard `usedNonces` ([daily-quota.ts](src/daily-quota.ts), [shared-store.ts](src/shared-store.ts), [app.ts](src/app.ts)) |
 | x402 facilitator wiring | [chain.ts](src/chain.ts#L15-L16), [oracle-bootstrap.ts](src/oracle-bootstrap.ts) |
 | ERC-8021 on relay + calls | [attributed-altana-client.ts](src/attributed-altana-client.ts), [attribution.ts](src/attribution.ts) |
 | Mainnet step runner | [mainnet-executor.ts](src/mainnet-executor.ts), [scripts/mainnet-run.ts](scripts/mainnet-run.ts) |
@@ -146,12 +164,14 @@ The Express app is bundled to `api/index.mjs` at build time from [src/vercel-api
 | `VETGATE_CELO_NETWORK` | `mainnet` (scripts fall back to `VETGATE_NETWORK` when unset) |
 | `VETGATE_PAY_GUARD_ADDRESS` | `0xde00a2f23792e3cadbf0088a1b93276748a5666c` |
 | `VETGATE_ORACLE_SIGNER_PK` | Oracle private key (never commit) |
+| `UPSTASH_REDIS_REST_URL` | Shared store URL. `KV_REST_API_URL` is the Vercel KV name for the same value |
+| `UPSTASH_REDIS_REST_TOKEN` | Shared store token. `KV_REST_API_TOKEN` is the Vercel KV name for the same value |
 | `VETGATE_PAYTO_ADDRESS` | x402 payTo for paid tier |
 | `CELO_ATTRIBUTION_TAG` | `celo_56284feb7672` |
 | `X402_API_KEY` | Optional, enables paid quota settlement |
 | `CELO_FACILITATOR_URL` | Optional, defaults to mainnet facilitator when network is mainnet |
 
-**Daily quota on Vercel:** the source of truth is PayGuard `usedNonces` on Celo mainnet, read over RPC for every free permit. [DailyHumanQuota](src/daily-quota.ts) is only an in-memory cache inside one serverless instance; a cold start or another region re-reads the chain, so the quota does not reset.
+**Daily quota on Vercel:** before a free permit is returned, VetGate claims `nullifier + UTC day` in the shared store with SET NX ([shared-store.ts](src/shared-store.ts)). A second instance, including one that just cold-started, gets HTTP 402 when the store is configured. If `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or the `KV_REST_API_*` pair) is unset, the free slot and `/v1/stats` stay in memory for that instance and startup logs one warning. If the env is set and the store errors, the free path is 402. PayGuard `usedNonces` is the settlement lock: the same nonce can settle once. [DailyHumanQuota](src/daily-quota.ts) is only a same-process cache.
 
 Local dev: `npm start` (reads `.secrets/` when `VETGATE_ORACLE_SIGNER_PK` is unset).
 
@@ -164,6 +184,34 @@ Local dev: `npm start` (reads `.secrets/` when `VETGATE_ORACLE_SIGNER_PK` is uns
 | `.secrets/session.key` | generated | Session key after grant |
 
 Vercel production sets `VETGATE_ORACLE_SIGNER_PK` and related env from the Vercel project settings (see `.env.example`).
+
+## Known limitations
+
+- **S1.** `setOracleSigner` does not reject the zero address, and there is no two-step owner transfer. [VetGatePayGuard.sol](contracts/VetGatePayGuard.sol#L61-L65). The operator checks the new signer before sending. There is no redeploy for this.
+- **S2.** `ecrecover` is malleable. A used nonce cannot be replayed (`usedNonces`). The `GuardedPayment` event is emitted after the token transfer. [VetGatePayGuard.sol](contracts/VetGatePayGuard.sol#L79-L86) and [L111](contracts/VetGatePayGuard.sol#L111).
+- **S3.** An ERC-8004 signature can be submitted again for 300 seconds. That path is paid, so a replay does not mint a second free permit. [erc8004-auth.ts](src/erc8004-auth.ts#L12).
+- **F5.** A BLOCK `payWithPermit` reverts on `verdict != 1` before the signature is recovered. The revert shows the verdict, not which key signed. [VetGatePayGuard.sol](contracts/VetGatePayGuard.sol#L100). The tx [0x385d…d15e](https://celoscan.io/tx/0x385d54da5f82f863e055e9edfa4057478f399cf8df28a5ce81b734accdf0d15e) was sent by an EOA, not by an Altana session.
+- **Free slot.** The decision to issue a free permit is once per human per UTC day (shared store). The settlement of that nonce is also once (`usedNonces`). A paid permit is a different nonce.
+- **Shared store unset.** When the shared store is not configured, the free-slot decision is per instance. Settlement is still once, on chain, via `usedNonces`.
+
+## Claims
+
+| Claim | Where |
+|---|---|
+| Service index is `GET /` | [app.ts L214](src/app.ts#L214) |
+| Missing Self signature is 401 `self_agent_required` | [app.ts L302](src/app.ts#L302) |
+| Free permit is one claim per nullifier per UTC day | [shared-store.ts L24](src/shared-store.ts#L24), [app.ts L405](src/app.ts#L405) |
+| Same human, same UTC day, same free nonce | [daily-quota.ts L12](src/daily-quota.ts#L12) |
+| PayGuard pays only when verdict is ALLOW, unexpired, unused, and oracle-signed | [VetGatePayGuard.sol L89-L109](contracts/VetGatePayGuard.sol#L89-L109) |
+| A used nonce reverts `NonceAlreadyUsed` | [VetGatePayGuard.sol L102](contracts/VetGatePayGuard.sol#L102) |
+| Expired or revoked human proof is 403 `human_proof_expired` | [human-proof.ts](src/human-proof.ts), [app.ts L361](src/app.ts#L361) |
+| SDK 0.3.1 checks proof freshness (`isProofFresh`) and VetGate maps expiry to 403 | [human-proof.ts](src/human-proof.ts) |
+| Daily x402 buy signs only after a local permit check | [x402-buy-once.ts L856](src/x402-buy-once.ts#L856) |
+| The guarded 0.01 USDC transfer is not the x402 purchase | [scripts/daily.ts](scripts/daily.ts), [MAINNET_RUN.md](MAINNET_RUN.md) |
+| PayGuard deployment | [0x3e15…f0b8](https://celoscan.io/tx/0x3e15259a34df3b115d1d47f6f96a931f18f6a8558682ddb99d8a32fa0fb0f0b8) |
+| Self agent 194 | https://agent-api.self.xyz/api/agent/info/42220/194 |
+| ERC-8004 token 9907 | https://8004scan.io/agents/celo/9907 |
+| No double x402 payment on retry | [pay-guard.ts](src/pay-guard.ts), [test/pay-guard.test.ts](test/pay-guard.test.ts) |
 
 ## License
 

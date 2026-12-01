@@ -3,7 +3,7 @@ import { x402HTTPClient } from "@x402/core/http";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { toClientEvmSigner } from "@x402/evm";
-import { keccak256, stringToHex, type Hex } from "viem";
+import { createPublicClient, http, keccak256, parseAbi, stringToHex, type Address, type Hex } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 
 import {
@@ -14,6 +14,8 @@ import {
   resolveAttributionCode,
   resolveCeloRuntime,
 } from "./chain.js";
+import { MAINNET_PAY_GUARD_ADDRESS } from "./onchain-stats.js";
+import { verifyVetgatePermit, type PermitVerification, type VetgatePermitBody } from "./permit-check.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -626,7 +628,15 @@ export type DailyBuyResult =
       bundlePath?: string;
       bundle?: BundleReceipt;
     }
-  | { mode: "stopped"; day: string; reason: string; intentKey: string; txHash?: `0x${string}` };
+  | { mode: "stopped"; day: string; reason: string; intentKey: string; txHash?: `0x${string}` }
+  | {
+      mode: "refused";
+      day: string;
+      reason: string;
+      evidencePath: string;
+      problems: string[];
+      permitHash: Hex | null;
+    };
 
 /** Throws when this purchase would break the per-call or total cap. */
 export function assertDailyBuyBudget(units: bigint, spentUnits: bigint): void {
@@ -653,12 +663,20 @@ export async function runDailyBuy(params: {
   readAuthorizationState?: AuthorizationStateReader;
   evidenceDir?: string;
   recordRun?: boolean;
+  /** Injected VetGate /v1/permit body. Production fetches it with the operator's Self agent. */
+  loadPermit?: () => Promise<VetgatePermitBody>;
+  /** Injected oracleSigner(). Production reads it from PayGuard. */
+  oracleSigner?: Address;
+  /** PayGuard whose EIP-712 domain the permit must match. */
+  payGuardAddress?: Address;
+  /** Test override for the UTC-day row in MAINNET_RUN.md. */
+  alreadyBought?: (day: string) => boolean;
 }): Promise<DailyBuyResult> {
   const fetchImpl = params.fetchImpl ?? fetch;
   const day = utcDayStamp(params.now);
   const recordRun = params.recordRun ?? true;
   const evidenceDir = params.evidenceDir ?? DAILY_BUY_EVIDENCE_DIR;
-  if (isDailyBuyDoneUtc(day)) {
+  if ((params.alreadyBought ?? isDailyBuyDoneUtc)(day)) {
     return { mode: "skip", reason: "already recorded", day };
   }
   const seller = await resolveMainnetSellerPayTo(fetchImpl);
@@ -708,8 +726,101 @@ export function unloggedIntentUnits(store: IntentStore): bigint {
     .reduce((sum, r) => sum + BigInt(r.units), 0n);
 }
 
+async function readOracleSigner(payGuard: Address, rpc: string): Promise<Address> {
+  const client = createPublicClient({ transport: http(rpc, { timeout: 8_000 }) });
+  return client.readContract({
+    address: payGuard,
+    abi: parseAbi(["function oracleSigner() view returns (address)"]),
+    functionName: "oracleSigner",
+  });
+}
+
+async function fetchOperatorPermit(args: {
+  payerPrivateKey: `0x${string}`;
+  payTo: Address;
+  buyer: Address;
+  sellerUrl: string;
+  maxAmount: bigint;
+}): Promise<VetgatePermitBody> {
+  const { SelfAgent } = await import("@selfxyz/agent-sdk");
+  const runtime = resolveCeloRuntime();
+  const base = (process.env.VETGATE_URL ?? "https://vetgate-celo-orcin.vercel.app").replace(/\/$/, "");
+  const selfAgent = new SelfAgent({
+    privateKey: args.payerPrivateKey,
+    network: runtime.selfNetwork,
+    rpcUrl: runtime.rpc,
+  });
+  const url = new URL(`${base}/v1/permit`);
+  url.searchParams.set("payTo", args.payTo);
+  url.searchParams.set("buyer", args.buyer);
+  url.searchParams.set("sellerUrl", args.sellerUrl);
+  url.searchParams.set("maxAmount", args.maxAmount.toString());
+  const resp = await selfAgent.fetch(url.toString());
+  const body = (await resp.json()) as VetgatePermitBody;
+  if (resp.status !== 200 || !body.permit) {
+    return { verdict: body.verdict ?? "BLOCK", permit: null };
+  }
+  return body;
+}
+
+async function checkPermitBeforeSign(
+  params: {
+    payerPrivateKey: `0x${string}`;
+    now?: Date;
+    loadPermit?: () => Promise<VetgatePermitBody>;
+    oracleSigner?: Address;
+    payGuardAddress?: Address;
+  },
+  quote: SelectedX402Quote,
+  units: bigint,
+): Promise<{ verification: PermitVerification }> {
+  const runtime = resolveCeloRuntime();
+  const payGuard =
+    params.payGuardAddress ??
+    ((process.env.VETGATE_PAY_GUARD_ADDRESS as Address | undefined) ?? MAINNET_PAY_GUARD_ADDRESS);
+  const nowSec = Math.floor((params.now ?? new Date()).getTime() / 1000);
+  const buyer = privateKeyToAccount(params.payerPrivateKey).address;
+  let response: VetgatePermitBody;
+  try {
+    response = params.loadPermit
+      ? await params.loadPermit()
+      : await fetchOperatorPermit({
+          payerPrivateKey: params.payerPrivateKey,
+          payTo: quote.accept.payTo as Address,
+          buyer,
+          sellerUrl: quote.sellerUrl,
+          maxAmount: units,
+        });
+  } catch {
+    response = { verdict: "BLOCK", permit: null };
+  }
+  let oracleSigner: Address;
+  try {
+    oracleSigner = params.oracleSigner ?? (await readOracleSigner(payGuard, runtime.rpc));
+  } catch {
+    return { verification: { ok: false, problems: ["signer"], permitHash: null, signer: null } };
+  }
+  const verification = await verifyVetgatePermit({
+    response,
+    offerPayTo: quote.accept.payTo as Address,
+    offerAmount: units,
+    oracleSigner,
+    chainId: runtime.chainId,
+    payGuard,
+    nowSec,
+  });
+  return { verification };
+}
+
 async function guardedDailyBuy(
-  params: { payerPrivateKey: `0x${string}`; readAuthorizationState?: AuthorizationStateReader; now?: Date },
+  params: {
+    payerPrivateKey: `0x${string}`;
+    readAuthorizationState?: AuthorizationStateReader;
+    now?: Date;
+    loadPermit?: () => Promise<VetgatePermitBody>;
+    oracleSigner?: Address;
+    payGuardAddress?: Address;
+  },
   ctx: {
     store: IntentStore;
     intentKey: string;
@@ -742,6 +853,43 @@ async function guardedDailyBuy(
     }
     return { mode: "stopped", day, reason: decision.reason, intentKey: rec.intentKey, txHash: rec.txHash };
   }
+  const permitGate = await checkPermitBeforeSign(params, quote, units);
+  if (!permitGate.verification.ok) {
+    mkdirSync(evidenceDir, { recursive: true });
+    const evidencePath = join(evidenceDir, `${day}.json`);
+    writeFileSync(
+      evidencePath,
+      `${JSON.stringify(
+        {
+          utcDay: day,
+          sellerUrl: quote.sellerUrl,
+          payTo: quote.accept.payTo,
+          units: units.toString(),
+          signed: false,
+          tx: null,
+          permitHash: permitGate.verification.permitHash,
+          permitVerification: {
+            ok: false,
+            problems: permitGate.verification.problems,
+            signer: permitGate.verification.signer,
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    console.log(
+      `daily_buy: refused ${permitGate.verification.problems.join(",")} signed=false tx=none utc=${day}`,
+    );
+    return {
+      mode: "refused",
+      day,
+      reason: permitGate.verification.problems.join(","),
+      evidencePath,
+      problems: permitGate.verification.problems,
+      permitHash: permitGate.verification.permitHash,
+    };
+  }
   const paid = await purchaseWithQuote({
     payerPrivateKey: params.payerPrivateKey,
     quote,
@@ -766,6 +914,14 @@ async function guardedDailyBuy(
         vet402Verdict: "ALLOW",
         payTo: quote.accept.payTo,
         units: units.toString(),
+        signed: true,
+        tx: paid.txHash,
+        permitHash: permitGate.verification.permitHash,
+        permitVerification: {
+          ok: true,
+          problems: permitGate.verification.problems,
+          signer: permitGate.verification.signer,
+        },
         settlementTx: paid.txHash,
         httpStatus: paid.status,
         bodyKeccak256: paid.responseHash,

@@ -4,6 +4,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { RequestHandler } from "express";
 import { createApp } from "../src/app.js";
 import { DailyHumanQuota, deriveFreePermitNonce } from "../src/daily-quota.js";
+import { MemorySharedStore, type SharedStore } from "../src/shared-store.js";
 
 const ORACLE_PK = generatePrivateKey();
 const oracleAddr = privateKeyToAccount(ORACLE_PK).address;
@@ -57,6 +58,7 @@ describe("free quota (chain-backed, per human per UTC day)", () => {
       oraclePrivateKey: ORACLE_PK,
       selfAuth: mockSelfAgent(agentA, nullifier, 1n),
       dailyQuota: new DailyHumanQuota(),
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchAllow() as unknown as typeof fetch,
       readPayGuardNonceUsed: readMock,
     });
@@ -67,6 +69,7 @@ describe("free quota (chain-backed, per human per UTC day)", () => {
       oraclePrivateKey: ORACLE_PK,
       selfAuth: mockSelfAgent(agentB, nullifier, 2n),
       dailyQuota: new DailyHumanQuota(),
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchAllow() as unknown as typeof fetch,
       readPayGuardNonceUsed: readMock,
     });
@@ -126,6 +129,7 @@ describe("free quota (chain-backed, per human per UTC day)", () => {
         1n,
       ),
       dailyQuota: new DailyHumanQuota(),
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchAllow() as unknown as typeof fetch,
       readPayGuardNonceUsed: readMock,
     });
@@ -140,6 +144,7 @@ describe("free quota (chain-backed, per human per UTC day)", () => {
         2n,
       ),
       dailyQuota: new DailyHumanQuota(),
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchAllow() as unknown as typeof fetch,
       readPayGuardNonceUsed: readMock,
     });
@@ -175,5 +180,63 @@ describe("free quota (chain-backed, per human per UTC day)", () => {
     expect(res.status).toBe(402);
     expect(res.body.freeQuota?.key).toBe(key);
     expect(res.body.freeQuota?.used).toBe(true);
+  });
+
+  it("returns 402 on the second cold start when the shared store already claimed the slot", async () => {
+    const nullifier = "909090";
+    const store = new MemorySharedStore();
+    const readMock = vi.fn().mockResolvedValue(false);
+    const appFor = (address: string, agentId: bigint) =>
+      createApp({
+        payTo: oracleAddr,
+        payGuardAddress: payGuard,
+        oraclePrivateKey: ORACLE_PK,
+        selfAuth: mockSelfAgent(address, nullifier, agentId),
+        dailyQuota: new DailyHumanQuota(),
+        sharedStore: store,
+        vet402Fetch: fetchAllow() as unknown as typeof fetch,
+        readPayGuardNonceUsed: readMock,
+        enableX402: false,
+      });
+
+    const first = await request(appFor("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1n))
+      .get("/v1/permit")
+      .query(permitQuery);
+    const second = await request(appFor("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 2n))
+      .get("/v1/permit")
+      .query(permitQuery);
+    expect(first.status).toBe(200);
+    expect(first.body.permit?.signature).toMatch(/^0x/);
+    expect(second.status).toBe(402);
+    expect(second.body.permit).toBeUndefined();
+    expect(second.body.error).toBe("x402_payment_required");
+  });
+
+  it("returns 402 when the shared store is down", async () => {
+    const broken: SharedStore = {
+      setNx: async () => {
+        throw new Error("store down");
+      },
+      get: async () => {
+        throw new Error("store down");
+      },
+      incr: async () => {
+        throw new Error("store down");
+      },
+    };
+    const app = createApp({
+      payTo: oracleAddr,
+      payGuardAddress: payGuard,
+      oraclePrivateKey: ORACLE_PK,
+      selfAuth: mockSelfAgent("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "42", 1n),
+      dailyQuota: new DailyHumanQuota(),
+      sharedStore: broken,
+      vet402Fetch: fetchAllow() as unknown as typeof fetch,
+      readPayGuardNonceUsed: vi.fn().mockResolvedValue(false),
+      enableX402: false,
+    });
+    const res = await request(app).get("/v1/permit").query(permitQuery);
+    expect(res.status).toBe(402);
+    expect(res.body.permit).toBeUndefined();
   });
 });

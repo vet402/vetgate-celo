@@ -277,6 +277,30 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
   const payerPk = generatePrivateKey();
   const payer = privateKeyToAccount(payerPk).address;
   const future = new Date("2099-01-01T00:00:00Z");
+  const oracle = privateKeyToAccount(generatePrivateKey());
+  const guardAddr = "0x00000000000000000000000000000000000000ab" as const;
+
+  async function loadAllowPermit() {
+    const { mintVetGatePermit } = await import("../src/permit.js");
+    const permit = await mintVetGatePermit({
+      buyer: payer,
+      payTo: SELLER_PAYTO,
+      maxAmount: 1_000_000n,
+      payGuardAddress: guardAddr,
+      oracleAccount: oracle,
+      ttlSeconds: 3_000_000_000,
+    });
+    return { verdict: "ALLOW" as const, permit };
+  }
+
+  function runGuarded(params: Parameters<typeof runDailyBuy>[0]) {
+    return runDailyBuy({
+      ...params,
+      loadPermit: loadAllowPermit,
+      oracleSigner: oracle.address,
+      payGuardAddress: guardAddr,
+    });
+  }
 
   function seller(opts: { dropPaidResponse?: boolean; amount?: string; payToAtPayment?: string }) {
     let paidCalls = 0;
@@ -343,7 +367,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     const store = new MemoryIntentStore();
     const evidenceDir = mkdtempSync(join(tmpdir(), "daily-"));
     const s = seller({});
-    const r = await runDailyBuy({
+    const r = await runGuarded({
       live: true,
       payerPrivateKey: payerPk,
       fetchImpl: s.fetchImpl,
@@ -367,7 +391,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     expect(check).toMatchObject({ ok: true });
 
     // A second run the same day stops before signing.
-    const again = await runDailyBuy({
+    const again = await runGuarded({
       live: true,
       payerPrivateKey: payerPk,
       fetchImpl: s.fetchImpl,
@@ -386,7 +410,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     const evidenceDir = mkdtempSync(join(tmpdir(), "daily-"));
     const broken = seller({ dropPaidResponse: true });
     await expect(
-      runDailyBuy({
+      runGuarded({
         live: true,
         payerPrivateKey: payerPk,
         fetchImpl: broken.fetchImpl,
@@ -402,7 +426,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
 
     const seen: string[] = [];
     const healthy = seller({});
-    const retry = await runDailyBuy({
+    const retry = await runGuarded({
       live: true,
       payerPrivateKey: payerPk,
       fetchImpl: healthy.fetchImpl,
@@ -424,7 +448,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     const store = new MemoryIntentStore();
     const s = seller({ payToAtPayment: `0x${"1".repeat(40)}` });
     await expect(
-      runDailyBuy({
+      runGuarded({
         live: true,
         payerPrivateKey: payerPk,
         fetchImpl: s.fetchImpl,
@@ -443,7 +467,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     const store = new MemoryIntentStore();
     const evidenceDir = mkdtempSync(join(tmpdir(), "daily-"));
     await expect(
-      runDailyBuy({
+      runGuarded({
         live: true,
         payerPrivateKey: payerPk,
         fetchImpl: seller({ dropPaidResponse: true }).fetchImpl,
@@ -456,7 +480,7 @@ describe("daily buy with the guard (mocked seller and facilitator)", () => {
     ).rejects.toThrow(/socket hang up/);
     expect(unloggedIntentUnits(store)).toBe(5000n);
     const cheaper = seller({ amount: "4000" });
-    const retry = await runDailyBuy({
+    const retry = await runGuarded({
       live: true,
       payerPrivateKey: payerPk,
       fetchImpl: cheaper.fetchImpl,

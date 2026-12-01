@@ -13,6 +13,8 @@
     "mainnet-plan": "tsx scripts/mainnet-plan.ts",
     "mainnet-daily": "node --import ./scripts/register-relay-attribution.mjs ./node_modules/tsx/dist/cli.mjs scripts/daily.ts",
     "check-no-keys": "node scripts/check-no-keys.mjs",
+    "judge": "tsx scripts/judge.ts",
+    "mainnet-tx-plan": "tsx scripts/mainnet-tx-plan.ts",
     "self-permit-demo": "tsx scripts/self-permit-demo.ts",
     "buy-once": "tsx scripts/buy-once.ts"
   },

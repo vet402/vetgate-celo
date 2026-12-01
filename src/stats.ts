@@ -1,3 +1,5 @@
+import { statsKey, type SharedStore } from "./shared-store.js";
+
 export type CallKind = "free" | "paid";
 
 export type StatsSnapshot = {
@@ -12,26 +14,51 @@ export class StatsStore {
   private independentFree = 0;
   private independentPaid = 0;
 
-  constructor(private readonly teamWallets: ReadonlySet<string>) {}
+  constructor(
+    private readonly teamWallets: ReadonlySet<string>,
+    private readonly store?: SharedStore,
+  ) {}
 
-  record(callerWallet: string, kind: CallKind): void {
+  async record(callerWallet: string, kind: CallKind): Promise<void> {
     const team = this.teamWallets.has(callerWallet.toLowerCase());
+    if (this.store) {
+      await this.store.incr(statsKey(team ? "team" : "independent", kind));
+      return;
+    }
     if (team) {
       if (kind === "free") this.teamFree += 1;
       else this.teamPaid += 1;
-    } else {
-      if (kind === "free") this.independentFree += 1;
-      else this.independentPaid += 1;
-    }
+    } else if (kind === "free") this.independentFree += 1;
+    else this.independentPaid += 1;
   }
 
-  snapshot(): StatsSnapshot {
+  async snapshot(): Promise<StatsSnapshot> {
+    if (!this.store) {
+      return this.fromCounts(this.teamFree, this.teamPaid, this.independentFree, this.independentPaid);
+    }
+    const [teamFree, teamPaid, independentFree, independentPaid] = await Promise.all([
+      this.readCount("team", "free"),
+      this.readCount("team", "paid"),
+      this.readCount("independent", "free"),
+      this.readCount("independent", "paid"),
+    ]);
+    return this.fromCounts(teamFree, teamPaid, independentFree, independentPaid);
+  }
+
+  private async readCount(bucket: "team" | "independent", kind: "free" | "paid"): Promise<number> {
+    const raw = await this.store!.get(statsKey(bucket, kind));
+    const n = raw === null ? 0 : Number(raw);
+    if (!Number.isFinite(n)) throw new Error("store_unavailable");
+    return n;
+  }
+
+  private fromCounts(teamFree: number, teamPaid: number, independentFree: number, independentPaid: number): StatsSnapshot {
     return {
-      team: { free: this.teamFree, paid: this.teamPaid },
-      independent: { free: this.independentFree, paid: this.independentPaid },
+      team: { free: teamFree, paid: teamPaid },
+      independent: { free: independentFree, paid: independentPaid },
       total: {
-        free: this.teamFree + this.independentFree,
-        paid: this.teamPaid + this.independentPaid,
+        free: teamFree + independentFree,
+        paid: teamPaid + independentPaid,
       },
     };
   }

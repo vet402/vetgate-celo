@@ -4,6 +4,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { RequestHandler } from "express";
 import { createApp } from "../src/app.js";
 import { DailyHumanQuota } from "../src/daily-quota.js";
+import { MemorySharedStore } from "../src/shared-store.js";
 import { OnchainStats } from "../src/onchain-stats.js";
 import { StatsStore } from "../src/stats.js";
 
@@ -37,6 +38,22 @@ describe("VetGate server", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("exposes / without auth", async () => {
+    const app = createApp({
+      payTo: oracleAddr,
+      payGuardAddress: payGuard,
+      oraclePrivateKey: ORACLE_PK,
+    });
+    const res = await request(app).get("/");
+    expect(res.status).toBe(200);
+    for (const key of ["name", "description", "endpoints", "repo", "network", "payGuard", "selfAgentId", "erc8004"]) {
+      expect(res.body[key]).toBeTruthy();
+    }
+    expect(res.body.repo).toBe("https://github.com/vet402/vetgate-celo");
+    expect(res.body.erc8004.url).toBe("https://8004scan.io/agents/celo/9907");
+    expect(res.body.payGuard).toBe(payGuard);
   });
 
   it("exposes /health without auth", async () => {
@@ -89,6 +106,7 @@ describe("VetGate server", () => {
       teamWalletsCsv: teamWallet,
       dailyQuota: quota,
       stats,
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchMock as unknown as typeof fetch,
       readPayGuardNonceUsed: async () => false,
     });
@@ -108,7 +126,7 @@ describe("VetGate server", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/api/v1/check?url="),
     );
-    const snap = stats.snapshot();
+    const snap = await stats.snapshot();
     expect(snap.team.free).toBe(1);
     expect(snap.independent.free).toBe(0);
   });
@@ -123,6 +141,7 @@ describe("VetGate server", () => {
       payGuardAddress: payGuard,
       oraclePrivateKey: ORACLE_PK,
       selfAuth: mockSelfAgent("0x4444444444444444444444444444444444444444"),
+      sharedStore: new MemorySharedStore(),
       vet402Fetch: fetchMock as unknown as typeof fetch,
       readPayGuardNonceUsed: async () => false,
     });
@@ -189,5 +208,17 @@ describe("VetGate server", () => {
     expect(res.status).toBe(200);
     expect(res.body.stats.independent.free).toBe(1);
     expect(res.body.stats.independent.paid).toBe(1);
+  });
+
+  it("keeps call counters in the shared store across a new reader", async () => {
+    const store = new MemorySharedStore();
+    const wallets = new Set<string>();
+    const first = new StatsStore(wallets, store);
+    await first.record("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "free");
+    await first.record("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "paid");
+    const restarted = new StatsStore(wallets, store);
+    const snap = await restarted.snapshot();
+    expect(snap.independent).toEqual({ free: 1, paid: 1 });
+    expect(snap.total).toEqual({ free: 1, paid: 1 });
   });
 });

@@ -1,10 +1,13 @@
 #!/usr/bin/env npx tsx
 /**
  * Idempotent daily run (MAINNET_RUN.md UTC day):
- * 1. operator payWithPermit through PayGuard (vet402 ALLOW + locally minted permit, tagged tx)
- * 2. one x402 purchase on buy through Celo's facilitator, only on vet402 ALLOW (scripts/daily-buy.ts)
+ * 1. one x402 purchase (scripts/daily-buy.ts). It takes /v1/permit and checks it
+ *    before signing. This runs before the PayGuard transfer.
+ * 2. operator payWithPermit through PayGuard (vet402 ALLOW + locally minted permit, tagged tx).
+ *    That 0.01 USDC transfer is not the purchase and is not a second paid permit.
  */
 import { spawnSync } from "node:child_process";
+import { runOperatorDay } from "../src/daily-run.js";
 
 const dry = process.argv.includes("--dry");
 const extra = dry ? ["--dry"] : ["--i-understand-mainnet"];
@@ -32,6 +35,8 @@ function run(script: string, args: string[]): number {
   return result.status ?? 1;
 }
 
-const payStatus = run("scripts/mainnet-run.ts", ["--step", "7", "--daily", ...extra]);
-const buyStatus = run("scripts/daily-buy.ts", dry ? [] : ["--i-understand-mainnet"]);
-process.exit(payStatus !== 0 ? payStatus : buyStatus);
+const code = await runOperatorDay({
+  purchase: async () => run("scripts/daily-buy.ts", dry ? [] : ["--i-understand-mainnet"]),
+  dailySmallUse: async () => run("scripts/mainnet-run.ts", ["--step", "7", "--daily", ...extra]),
+});
+process.exit(code);

@@ -1,6 +1,6 @@
 import express, { type Express, type RequestHandler } from "express";
 import { privateKeyToAccount } from "viem/accounts";
-import { HEADERS, SelfAgentVerifier } from "@selfxyz/agent-sdk";
+import { HEADERS } from "@selfxyz/agent-sdk";
 import {
   ERC8004_HEADERS,
   createCeloErc8004Reader,
@@ -23,7 +23,15 @@ import {
   DailyHumanQuota,
   deriveFreePermitNonce,
   FREE_QUOTA_SCOPE,
+  utcDayString,
 } from "./daily-quota.js";
+import { evaluateHumanProof } from "./human-proof.js";
+import { createDefaultSelfAuth } from "./self-auth.js";
+import {
+  claimFreeSlot,
+  openSharedStore,
+  type SharedStore,
+} from "./shared-store.js";
 import { mintVetGatePermit } from "./permit.js";
 import {
   createViemOnchainReader,
@@ -47,6 +55,11 @@ export type CreateAppConfig = {
   /** Reads ERC-8004 owner / agent wallet on Celo (agents without a Self Agent ID). */
   erc8004Reader?: Erc8004Reader;
   dailyQuota?: DailyHumanQuota;
+  /**
+   * Shared SET NX store for the free slot and, when stats is not injected, the counters.
+   * Unset KV env: in-memory for this instance. Set env and a store error: HTTP 402.
+   */
+  sharedStore?: SharedStore;
   stats?: StatsStore;
   /** Celo mainnet PayGuard event counter for /v1/stats (tests inject a mocked reader). */
   onchainStats?: OnchainStats;
@@ -138,7 +151,9 @@ export function createApp(cfg: CreateAppConfig): Express {
   const celo = resolveCeloRuntime();
   const teamWallets = parseTeamWallets(cfg.teamWalletsCsv);
   const dailyQuota = cfg.dailyQuota ?? new DailyHumanQuota();
-  const stats = cfg.stats ?? new StatsStore(teamWallets);
+  // Unset env: in-memory for this instance. Configured store errors: fail closed.
+  const quotaStore = openSharedStore(cfg.sharedStore);
+  const stats = cfg.stats ?? new StatsStore(teamWallets, quotaStore);
   const onchainStats =
     cfg.onchainStats ??
     new OnchainStats({
@@ -152,15 +167,7 @@ export function createApp(cfg: CreateAppConfig): Express {
     });
 
   const useDefaultSelfAuth = !cfg.selfAuth;
-  const selfAuth: RequestHandler =
-    cfg.selfAuth ??
-    (SelfAgentVerifier.create()
-      .network(celo.selfNetwork)
-      .sybilLimit(0)
-      .requireAge(18)
-      .requireOFAC()
-      .build()
-      .auth() as RequestHandler);
+  const selfAuth: RequestHandler = cfg.selfAuth ?? createDefaultSelfAuth(celo);
 
   const routes: RoutesConfig = {
     "GET /v1/permit": {
@@ -204,6 +211,27 @@ export function createApp(cfg: CreateAppConfig): Express {
 
   const app = express();
 
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      name: "VetGate",
+      description:
+        "One free payment permit per human per UTC day on Celo for agents with a Self Agent ID. No Self Agent ID and no ERC-8004 signature: 401. An ERC-8004 agent pays per permit.",
+      endpoints: {
+        health: "/health",
+        permit: "/v1/permit",
+        stats: "/v1/stats",
+      },
+      repo: "https://github.com/vet402/vetgate-celo",
+      network: { name: celo.network, chainId: celo.chainId, caip2: celo.caip2 },
+      payGuard: cfg.payGuardAddress,
+      selfAgentId: "194",
+      erc8004: {
+        tokenId: "9907",
+        url: "https://8004scan.io/agents/celo/9907",
+      },
+    });
+  });
+
   app.get("/health", (_req, res) => {
     res.status(200).json({
       ok: true,
@@ -221,10 +249,15 @@ export function createApp(cfg: CreateAppConfig): Express {
   );
 
   app.get("/v1/stats", async (_req, res) => {
-    // stats: in-memory counters since this instance started (reset on redeploy).
-    // onchain: Celo mainnet PayGuard GuardedPayment events since deploy (survives redeploys).
+    // stats: shared store when KV is configured, otherwise this process only.
+    // onchain: Celo mainnet PayGuard GuardedPayment events since deploy.
     const onchain = await onchainStats.snapshot();
-    res.json({ network: celo.caip2, stats: stats.snapshot(), onchain });
+    try {
+      const snap = await stats.snapshot();
+      res.json({ network: celo.caip2, stats: snap, onchain });
+    } catch {
+      res.json({ network: celo.caip2, stats: { error: "store_unavailable" }, onchain });
+    }
   });
 
   let erc8004Reader: Erc8004Reader | undefined = cfg.erc8004Reader;
@@ -322,6 +355,12 @@ export function createApp(cfg: CreateAppConfig): Express {
       return next();
     }
     const agent = req.agent!;
+    if (req.humanProof) {
+      const gate = evaluateHumanProof(req.humanProof, Date.now());
+      if (!gate.ok) {
+        return res.status(403).json({ error: "human_proof_expired", human: gate.human });
+      }
+    }
     const nullifier = agent.nullifier.toString();
 
     const freeNonce = deriveFreePermitNonce(nullifier);
@@ -363,11 +402,26 @@ export function createApp(cfg: CreateAppConfig): Express {
       return next();
     }
 
+    const claim = await claimFreeSlot(quotaStore, nullifier, utcDayString());
+    if (claim !== "claimed") {
+      if (!cfg.enableX402 || !cfg.x402ApiKey) {
+        return synthetic402(res, {
+          key: freeNonce,
+          used: true,
+          scope: FREE_QUOTA_SCOPE,
+        });
+      }
+      return next();
+    }
+
     dailyQuota.consumeFreeSlot(nullifier);
-    stats.record(agent.address, "free");
+    await stats.record(agent.address, "free");
     (req as express.Request & { vetgateTier?: "free" | "paid" }).vetgateTier = "free";
     const payload = await buildPermitResponse(cfg, query, "free", freeNonce);
-    return res.status(payload.status).json(payload.body);
+    const body = req.humanProof
+      ? { ...payload.body, human: evaluateHumanProof(req.humanProof, Date.now()).human }
+      : payload.body;
+    return res.status(payload.status).json(body);
   });
 
   if (cfg.enableX402 && cfg.x402ApiKey) {
@@ -397,9 +451,12 @@ export function createApp(cfg: CreateAppConfig): Express {
     const payer =
       req.agent?.address ??
       (req as express.Request & { erc8004Agent?: Erc8004Agent }).erc8004Agent?.address;
-    stats.record(payer!, "paid");
+    await stats.record(payer!, "paid");
     const payload = await buildPermitResponse(cfg, query, "paid");
-    return res.status(payload.status).json(payload.body);
+    const body = req.humanProof
+      ? { ...payload.body, human: evaluateHumanProof(req.humanProof, Date.now()).human }
+      : payload.body;
+    return res.status(payload.status).json(body);
   });
 
   return app;

@@ -131,7 +131,7 @@ The Altana session demo is mainnet steps **3**, **4**, and **6** (grant, ALLOW `
 | Actor | Wallet | Role on chain |
 |---|---|---|
 | Operator | `0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435` | Self agent 194, ERC-8004 token 9907, sends transactions |
-| PayGuard oracle | separate key | Signs VetGatePermit. `VETGATE_ORACLE_SIGNER_PK` on Vercel, `.secrets/oracle-signer.key` locally |
+| PayGuard oracle | `0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632` | Signs VetGatePermit. `VETGATE_ORACLE_SIGNER_PK` on Vercel, `.secrets/oracle-signer.key` locally |
 | Buyer admin (operated by me, separate key) | `0xCDb0FF6e6Dfc33F9d75288772c8EfFaa13df9941` | Altana EIP-7702 buyer, grantSession, execute, revokeSession, step 5 direct BLOCK tx |
 | Payment recipient: the payTo address that gateway.usebuy.ai advertises in its x402 terms | `0x20faaca5f980e29639a0fcc6dca6988e18ed333b` | Receives the guarded 0.01 USDC transfer after vet402's public check returns ALLOW for this seller. The x402 purchase settled by Celo's facilitator is `buy_purchase` in [MAINNET_RUN.md](MAINNET_RUN.md) |
 
@@ -181,7 +181,7 @@ Local dev: `npm start` (reads `.secrets/oracle-signer.key` on mainnet, or `.secr
 | File | Address | Use |
 |---|---|---|
 | `.secrets/mainnet-admin.key` | 0x970b…0435 | Operator EOA, Self agent 194, ERC-8004 #9907. Sends transactions. |
-| `.secrets/oracle-signer.key` | separate EOA | PayGuard permit signer only. Does not send transactions. |
+| `.secrets/oracle-signer.key` | 0x4e9E…E632 | PayGuard permit signer only. Does not send transactions. |
 | `.secrets/altana-admin.key` | 0xCDb0…9941 | Altana admin for steps 3 to 6 |
 | `.secrets/session.key` | generated | Session key after grant |
 

@@ -47,6 +47,8 @@ VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088
 | daily_small_use | `0x757190d8a9fbacaf88bc53136c529f7433ca65e5756b7a2191547616f2d904e8` | daily operator ALLOW payWithPermit vet402 utc=2026-12-01 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-01T01:02:07.241Z |
 | daily_buy | `0x44074f13e764e119c2ce641759d9fbd5d570fc116e78b61e533a8196dd66be79` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-12-01 units=5000 bodyKeccak256=0x42f5bd675006200d15453680ebf3c3457e2c0a682e2d0a115dd548dd86e9e755 evidence=evidence/daily-buy/2026-12-01.json | 2026-12-01T01:02:18.531Z |
 | set_oracle_signer | [0xa4290a1609111123227998c3f41e37cd2b13bcb718937d98b7b84ecc9bbe7493](https://celoscan.io/tx/0xa4290a1609111123227998c3f41e37cd2b13bcb718937d98b7b84ecc9bbe7493) | setOracleSigner 0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632 (owner stays 0x970b…0435) | 2026-12-01T03:14:18Z |
+| daily_buy | `0xd4ad1f8f31291518d0bb5a2dbc7e80d42cb446cc8f4eeebca40fe56a8edd5a6e` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-12-02 units=5000 bodyKeccak256=0x0650be8f55d26f896145c34541f0f69e1ac6e7494df67ba6d714a1db6807aa2b evidence=evidence/daily-buy/2026-12-02.json | 2026-12-02T01:02:21.147Z |
+| daily_small_use | `0x2036edba8d30e6671fc1b9f07a639c419cac498395cab878726484df5ec8a4e8` | daily operator ALLOW payWithPermit vet402 utc=2026-12-02 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-02T01:02:22.813Z |
 
 Each successful `scripts/mainnet-run.ts` run appends a row to this table.
 

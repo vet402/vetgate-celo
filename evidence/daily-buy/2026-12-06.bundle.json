@@ -1,0 +1,33 @@
+{
+  "kind": "pay-guard.bundle.v1",
+  "presign": {
+    "input_sha256": "824785fc384da230cc909e8a1a98156145da0a8e07410cf07ae5689630cf8f8e",
+    "verdict": "ALLOW",
+    "as_of": "2026-12-06T01:02:29.328Z",
+    "signer": "0x01fF7F7BeF75c87F16a1C3De5E0F030829623117",
+    "signature": "0x2403d92096ee7b399adaf767f52661f48ff3d14a3ed1dd8228eeb7c1d9178ca31439dc82ad1c47af626446fe1097e0b89de7faaeca4872e183338acc672868631c"
+  },
+  "payment_proof": {
+    "found": true,
+    "network": "eip155:42220",
+    "tx": "0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d",
+    "block": "84618203",
+    "from": "0x970b37b3c58edc62cccb7beeab5972bc7c6b0435",
+    "to": "0x20faaca5f980e29639a0fcc6dca6988e18ed333b",
+    "asset": "0xceba9300f2b948710d2653dd7b07f33a8b32118c",
+    "amount": "5000",
+    "status": "confirmed",
+    "explorer": "https://celoscan.io/tx/0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d",
+    "as_of": "2026-12-06T01:02:42.685Z"
+  },
+  "delivery_claim": {
+    "observed_by": "buyer",
+    "http_status": 200,
+    "content_type": "application/json; charset=utf-8",
+    "body_sha256": "c91116026f150117d0010781ad1683e1aa58da4c0e9c233608c87cfd8887d513",
+    "body_bytes": 2586,
+    "received_at": "2026-12-06T01:02:41.841Z"
+  },
+  "agent": "0x970b37B3C58eDc62Cccb7BeeaB5972bC7c6b0435",
+  "agent_signature": "0x30db7cfd48e6d56d4ee4ec6fa4f39790c2eb4db9909394a86bbe1e20db7a2ff003af6437b82beb9a8ca432537996d14fbe3c583dd3ada932a2f339ef4ae7ba1c1b"
+}

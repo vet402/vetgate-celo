@@ -1,0 +1,113 @@
+{
+  "utcDay": "2026-12-06",
+  "sellerUrl": "https://gateway.usebuy.ai/v1/social/tiktok/profile",
+  "request": {
+    "method": "POST",
+    "url": "https://gateway.usebuy.ai/v1/social/tiktok/profile",
+    "body": "{\"username\":\"cursor\"}"
+  },
+  "vet402Verdict": "ALLOW",
+  "payTo": "0x20faAca5F980E29639A0FCC6dcA6988E18ed333B",
+  "units": "5000",
+  "signed": true,
+  "tx": "0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d",
+  "permitHash": "0x490a3dad84de7779659be0f66ef40c235c1bc1e680fffe69f8651271802469e1",
+  "permitVerification": {
+    "ok": true,
+    "problems": [],
+    "signer": "0x4e9E2726cb9144b6BcCE2Eb36DA4F9eb2C69E632"
+  },
+  "settlementTx": "0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d",
+  "httpStatus": 200,
+  "bodyKeccak256": "0x024fe92d436b1e46990e88193056bb67609053c529975b5bd6042d0458fa6345",
+  "response": {
+    "capability": "tiktok.profile",
+    "transaction": "0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d",
+    "payment": {
+      "token": "USDC",
+      "asset": "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+      "atomic": "5000",
+      "usd": "0.005"
+    },
+    "provider": "tikhub",
+    "upstreamRunId": "01M94DZHFG0T00GTAMJBQZHE9C",
+    "resultCount": 1,
+    "output": {
+      "userInfo": {
+        "user": {
+          "id": "7021043590873973766",
+          "shortId": "",
+          "uniqueId": "cursor",
+          "nickname": "nemesis",
+          "avatarLarger": "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-avt-0068/db9cbb2cc00942d548b99de03b08ba3f~tplv-tiktokx-cropcenter:1080:1080.jpeg?dr=9640&refresh_token=ddfd9d25&x-expires=1796691600&x-signature=eleOWG%2FVSG%2BWt%2Fjb%2FtqJqJCsLcI%3D&t=4d5b0474&ps=13740610&shp=a5d48078&shcp=81f88b70&idc=useast8",
+          "avatarMedium": "https://p19-common-sign.tiktokcdn-us.com/tos-alisg-avt-0068/db9cbb2cc00942d548b99de03b08ba3f~tplv-tiktokx-cropcenter:720:720.jpeg?dr=9640&refresh_token=2b5af365&x-expires=1796691600&x-signature=Yt3YXlLlLxsZiv%2F0TEIcal6p0go%3D&t=4d5b0474&ps=13740610&shp=a5d48078&shcp=81f88b70&idc=useast8",
+          "avatarThumb": "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-avt-0068/db9cbb2cc00942d548b99de03b08ba3f~tplv-tiktokx-cropcenter:100:100.jpeg?dr=9640&refresh_token=3c660875&x-expires=1796691600&x-signature=m5ldNAhBVdl%2FWQZ9ZB7bEV5Ooik%3D&t=4d5b0474&ps=13740610&shp=a5d48078&shcp=81f88b70&idc=useast8",
+          "signature": "",
+          "createTime": 1634729119,
+          "verified": false,
+          "secUid": "MS4wLjABAAAAUcM1OVTMTbaBGDG944LfbX1t7kJiDzcVSW8bggXzzdnkGof8TGuKMWQRRkCT7zDF",
+          "ftc": false,
+          "relation": 0,
+          "openFavorite": false,
+          "commentSetting": 0,
+          "commerceUserInfo": {
+            "commerceUser": false
+          },
+          "duetSetting": 0,
+          "stitchSetting": 0,
+          "privateAccount": false,
+          "secret": false,
+          "isADVirtual": false,
+          "roomId": "",
+          "uniqueIdModifyTime": 0,
+          "ttSeller": false,
+          "downloadSetting": 0,
+          "profileTab": {
+            "showMusicTab": false,
+            "showQuestionTab": false,
+            "showPlayListTab": false
+          },
+          "followingVisibility": 1,
+          "recommendReason": "",
+          "nowInvitationCardUrl": "",
+          "nickNameModifyTime": 1690237644,
+          "isEmbedBanned": false,
+          "canExpPlaylist": true,
+          "profileEmbedPermission": 1,
+          "language": "",
+          "eventList": [],
+          "suggestAccountBind": false,
+          "isOrganization": 0,
+          "UserStoryStatus": 0,
+          "shortDramaCreator": {}
+        },
+        "stats": {
+          "followerCount": 0,
+          "followingCount": 0,
+          "heart": 0,
+          "heartCount": 0,
+          "videoCount": 0,
+          "diggCount": 0,
+          "friendCount": 0
+        },
+        "statsV2": {
+          "followerCount": "0",
+          "followingCount": "0",
+          "heart": "0",
+          "heartCount": "0",
+          "videoCount": "0",
+          "diggCount": "0",
+          "friendCount": "0"
+        },
+        "itemList": []
+      },
+      "shareMeta": {
+        "title": "nemesis on TikTok",
+        "desc": "@cursor 0 Followers, 0 Following, 0 Likes - Watch awesome short videos created by nemesis"
+      },
+      "statusCode": 0,
+      "statusMsg": "",
+      "needFix": false
+    }
+  }
+}

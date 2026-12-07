@@ -56,6 +56,8 @@ VETGATE_CELO_NETWORK=mainnet VETGATE_PAY_GUARD_ADDRESS=0xde00a2f23792e3cadbf0088
 | daily_small_use | `0x62de6d262bcb3b541248493e67eb16053b147b0c746bfcc469c63f5a00087b1d` | daily operator ALLOW payWithPermit vet402 utc=2026-12-05 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-05T01:02:42.372Z |
 | daily_buy | `0xf8f65eee62a0a82f3ca6e3a135c9103b5d951316f771d36de54667eaffeb843d` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-12-06 units=5000 bodyKeccak256=0x024fe92d436b1e46990e88193056bb67609053c529975b5bd6042d0458fa6345 evidence=evidence/daily-buy/2026-12-06.json | 2026-12-06T01:02:42.891Z |
 | daily_small_use | `0x36e2943c867d717facf474e6c2d82aceabc7d9401a258325ac975392620177ba` | daily operator ALLOW payWithPermit vet402 utc=2026-12-06 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-06T01:02:44.428Z |
+| daily_buy | `0x57962fe293ccd8ecd2e70e25731fd946e91d058a4b3ff7526e2e184ecb2c4d71` | x402 https://gateway.usebuy.ai/v1/social/tiktok/profile after vet402 ALLOW utc=2026-12-07 units=5000 bodyKeccak256=0x5ce1a023dac7b31cd26220b5289d01b653e85bb6483eb05a447572649e559409 evidence=evidence/daily-buy/2026-12-07.json | 2026-12-07T01:02:45.734Z |
+| daily_small_use | `0x6a5a5eaa1a34cd5bda4904788f4b1dae0e7d7fdbe82c7e2075aaf8775c1460f6` | daily operator ALLOW payWithPermit vet402 utc=2026-12-07 → 0x20faaca5f980e29639a0fcc6dca6988e18ed333b | 2026-12-07T01:02:47.342Z |
 
 Each successful `scripts/mainnet-run.ts` run appends a row to this table.
 
